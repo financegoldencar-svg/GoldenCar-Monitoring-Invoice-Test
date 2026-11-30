@@ -342,7 +342,7 @@ window.replaceMonitoringDb=(data)=>{
   db.vehicles.forEach(v=>{if(v.cashbackOR==null)v.cashbackOR=0;if(v.invoiceTotalValue==null)v.invoiceTotalValue=Number(v.invoiceValue||0)+Number(v.invoicePaid||0)+Number(v.dpPaid||0);if(v.invoicePaid==null)v.invoicePaid=0;if(v.invoicePayDate==null)v.invoicePayDate='';if(v.dpPaid==null)v.dpPaid=0;if(v.dpPayDate==null)v.dpPayDate=''});
   localStorage.setItem('monitor_kendaraan_v1',JSON.stringify(db));renderAll();
 };
-$('marginMonth').value=today().slice(0,7);$('weekAnchor').value=today();addPanelRow();addKasbonRow();$('marginWeek').value=today();toggleInsurer();checkDuplicateVehicle();renderAll();
+if($('marginMonth'))$('marginMonth').value=today().slice(0,7);if($('weekAnchor'))$('weekAnchor').value=today();try{addPanelRow()}catch(e){console.warn('Panel init skipped',e)}try{addKasbonRow()}catch(e){console.warn('Kasbon init skipped',e)}if($('marginWeek'))$('marginWeek').value=today();try{toggleInsurer()}catch(e){console.warn('Insurer init skipped',e)}try{checkDuplicateVehicle()}catch(e){console.warn('Duplicate check skipped',e)}try{renderAll()}catch(e){console.warn('Initial render skipped',e)}
 </script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -558,42 +558,41 @@ onAuthStateChanged(auth,async user=>{
   await checkCloudState();
 });
 
-// Invoice form dinamis: patch terisolasi pada modul invoice
+</script>
+<script>
+// Invoice dynamic rows repair: classic script so it can safely use the app's shared lexical variables.
 function addInvoiceItemRow(containerId,category,desc='',qty=1,price=0){
- const container=$(containerId);if(!container)return;
- const row=document.createElement('div');row.className='grid inv-item-row';row.style.cssText='grid-template-columns:2fr .7fr 1fr auto;gap:8px;margin:8px 0;align-items:end';
+ const container=$(containerId); if(!container)return;
+ const row=document.createElement('div'); row.className='grid inv-item-row'; row.style.cssText='grid-template-columns:2fr .7fr 1fr auto;gap:8px;margin:8px 0;align-items:end';
  row.innerHTML='<div class="field"><label>Deskripsi</label><input class="inv-desc" placeholder="Nama jasa / barang"></div><div class="field"><label>Qty</label><input class="inv-qty" type="number" min="0" step="0.01"></div><div class="field"><label>Harga (Rp)</label><input class="inv-price" type="number" min="0" step="1"></div><button type="button" class="btn red inv-remove" title="Hapus baris">×</button>';
- row.querySelector('.inv-desc').value=desc;row.querySelector('.inv-qty').value=qty;row.querySelector('.inv-price').value=price;
- row.querySelector('.inv-remove').onclick=()=>row.remove();container.appendChild(row);
+ row.querySelector('.inv-desc').value=desc; row.querySelector('.inv-qty').value=qty; row.querySelector('.inv-price').value=price;
+ row.querySelector('.inv-remove').onclick=()=>row.remove(); container.appendChild(row);
 }
 function parseInvoiceLines(){
  const read=(containerId,category)=>Array.from($(containerId)?.querySelectorAll('.inv-item-row')||[]).map(row=>({desc:row.querySelector('.inv-desc').value.trim(),qty:Number(row.querySelector('.inv-qty').value||0),price:Number(row.querySelector('.inv-price').value||0),category})).filter(x=>x.desc&&x.qty>0);
  return [...read('invLaborRows','labor'),...read('invPartRows','part'),...read('invOtherRows','other')];
 }
 function setInvoiceRows(items){
- ['invLaborRows','invPartRows','invOtherRows'].forEach(id=>$(id).innerHTML='');
+ ['invLaborRows','invPartRows','invOtherRows'].forEach(id=>{const c=$(id);if(c)c.innerHTML='';});
  const groups={labor:[],part:[],other:[]};
  (items||[]).forEach(x=>{let cat=x.category||(/sparepart|suku cadang|part\b|onderdil/i.test(x.desc||'')?'part':/jasa|perbaikan|repair|service|servis|body|cat|pengerjaan/i.test(x.desc||'')?'labor':'other');groups[cat].push(x)});
- [['invLaborRows','labor'],['invPartRows','part'],['invOtherRows','other']].forEach(([id,cat])=>{
-   if(groups[cat].length)groups[cat].forEach(x=>addInvoiceItemRow(id,cat,x.desc,x.qty,x.price));
-   else addInvoiceItemRow(id,cat,'',1,0);
- });
+ [['invLaborRows','labor'],['invPartRows','part'],['invOtherRows','other']].forEach(([id,cat])=>{const c=$(id);if(!c)return;if(groups[cat].length)groups[cat].forEach(x=>addInvoiceItemRow(id,cat,x.desc,x.qty,x.price));else addInvoiceItemRow(id,cat,'',1,0);});
 }
 function resetInvoiceForm(){
- ['invEditId','invNo','invCustomer','invPlate','invCar','invInsurer','invNotes','invBank'].forEach(id=>$(id).value='');
- $('invDate').value=today();$('invVehicle').value='';$('invType').value='Pribadi';$('invoicePreviewArea').innerHTML='';
- setInvoiceRows([]);
+ ['invEditId','invNo','invCustomer','invPlate','invCar','invInsurer','invNotes','invBank'].forEach(id=>{const e=$(id);if(e)e.value='';});
+ if($('invDate'))$('invDate').value=today();if($('invVehicle'))$('invVehicle').value='';if($('invType'))$('invType').value='Pribadi';if($('invoicePreviewArea'))$('invoicePreviewArea').innerHTML='';setInvoiceRows([]);
 }
 function editInvoiceRecord(id){
- let r=db.invoiceRecords.find(x=>x.id===id);if(!r)return;
- $('invEditId').value=r.id;$('invVehicle').value=r.vehicleId||'';$('invType').value=r.type;$('invNo').value=r.invoiceNo;$('invDate').value=r.date;$('invCustomer').value=r.customer;$('invPlate').value=r.plate;$('invCar').value=r.car;$('invInsurer').value=r.insurer;$('invNotes').value=r.notes||'';$('invBank').value=r.bank||'';
- setInvoiceRows(r.items||[]);nav('invoice');window.scrollTo(0,0);
+ const r=(db.invoiceRecords||[]).find(x=>x.id===id);if(!r)return;
+ const vals={invEditId:r.id,invVehicle:r.vehicleId||'',invType:r.type||'Pribadi',invNo:r.invoiceNo||'',invDate:r.date||today(),invCustomer:r.customer||'',invPlate:r.plate||'',invCar:r.car||'',invInsurer:r.insurer||'',invNotes:r.notes||'',invBank:r.bank||''};
+ Object.entries(vals).forEach(([k,v])=>{const e=$(k);if(e)e.value=v;});setInvoiceRows(r.items||[]);nav('invoice');window.scrollTo(0,0);
 }
 function invoiceVehiclePick(){
- let v=db.vehicles.find(x=>x.id===$('invVehicle').value);if(!v)return;
- $('invNo').value=v.invoiceNo||'';$('invDate').value=v.invoiceDate||v.exitDate||today();$('invCustomer').value=v.customer||'';$('invPlate').value=v.plate||'';$('invCar').value=v.vehicleName||v.vehicle||v.carName||'';$('invInsurer').value=v.insurerName||'';$('invType').value=v.vehicleType==='Asuransi'?'Asuransi':'Pribadi';
- let items=[];if(Number(v.invoiceValue||0)>0)items.push({desc:'Tagihan pekerjaan',qty:1,price:Number(v.invoiceValue||0),category:'labor'});if(Number(v.orValue||0)>0)items.push({desc:'OR',qty:1,price:Number(v.orValue||0),category:'labor'});
- setInvoiceRows(items);
+ const sel=$('invVehicle');if(!sel)return;const v=(db.vehicles||[]).find(x=>x.id===sel.value);if(!v)return;
+ const vals={invNo:v.invoiceNo||'',invDate:v.invoiceDate||v.exitDate||today(),invCustomer:v.customer||'',invPlate:v.plate||'',invCar:v.vehicleName||v.vehicle||v.carName||'',invInsurer:v.insurerName||'',invType:v.vehicleType==='Asuransi'?'Asuransi':'Pribadi'};
+ Object.entries(vals).forEach(([k,val])=>{const e=$(k);if(e)e.value=val;});
+ let items=[];if(Number(v.invoiceValue||0)>0)items.push({desc:'Tagihan pekerjaan',qty:1,price:Number(v.invoiceValue||0),category:'labor'});if(Number(v.orValue||0)>0)items.push({desc:'OR',qty:1,price:Number(v.orValue||0),category:'labor'});setInvoiceRows(items);
 }
+window.addInvoiceItemRow=addInvoiceItemRow;window.parseInvoiceLines=parseInvoiceLines;window.setInvoiceRows=setInvoiceRows;window.resetInvoiceForm=resetInvoiceForm;window.editInvoiceRecord=editInvoiceRecord;window.invoiceVehiclePick=invoiceVehiclePick;
 </script>
 </body></html>
